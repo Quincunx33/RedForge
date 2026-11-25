@@ -7,7 +7,7 @@
   <title>RedForge</title>
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/assets/xterm.css">
-  <link rel="stylesheet" href="/assets/terminal.css">
+  <link rel="stylesheet" href="/assets/terminal.css?v=13">
 </head>
 <body>
   <div class="shell">
@@ -41,6 +41,7 @@
 
     <div class="workspace" id="workspace">
       <div class="screen" id="screen" aria-label="RedForge terminal output"></div>
+      <button class="inspector-splitter" id="inspector-splitter" type="button" role="separator" aria-label="Resize terminal and Inspector" aria-orientation="vertical" aria-valuemin="25" aria-valuemax="65" aria-valuenow="44" tabindex="0" hidden></button>
       <aside class="inspector" id="inspector" aria-label="Audit inspector" hidden>
         <div class="inspector-heading">
           <h2>Inspector</h2>
@@ -54,7 +55,7 @@
           <button id="tab-findings" type="button" role="tab" aria-selected="false" aria-controls="panel-findings" tabindex="-1">Findings</button>
         </div>
         <section class="inspector-panel" id="panel-live" role="tabpanel" aria-labelledby="tab-live" tabindex="0">
-          <p class="empty-state">Live Logs remain in the terminal. Structured events appear in the other views.</p>
+          <p class="empty-state">Live Logs mirror actual terminal output. Structured source and browser evidence appears in the other views.</p>
         </section>
         <section class="inspector-panel" id="panel-source" role="tabpanel" aria-labelledby="tab-source" tabindex="0" hidden></section>
         <section class="inspector-panel" id="panel-analysis" role="tabpanel" aria-labelledby="tab-analysis" tabindex="0" hidden></section>
@@ -79,6 +80,6 @@
     </div>
   </div>
   <script src="/assets/xterm.js"></script>
-  <script src="/assets/terminal.js?v=9"></script>
+  <script src="/assets/terminal.js?v=13"></script>
 </body>
 </html>

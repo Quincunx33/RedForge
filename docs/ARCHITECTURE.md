@@ -4,7 +4,7 @@ RedForge is a Limbo application. Limbo provides routing, multipart uploads, stat
 
 The browser is a terminal. Commands are parsed with `shlex` and dispatched to fixed methods. Nothing from the prompt is passed to a shell.
 
-Phase one reads an extracted project tree. Python findings come from the standard-library AST. Other languages use comment-masked patterns. Secrets are redacted before they are stored in a finding. Dependency versions are queried against the OSV API only when the version is exact; a failed query is recorded as not completed.
+Phase one reads an extracted project tree. Baseline Python SAST uses the standard-library AST; other supported baseline rules use comment-masked patterns. DeepCode is a separate Python-only standard-library AST engine: it inventories classes/functions, emits conservative resolved/unresolved local call edges, observes common route/auth syntax, and propagates recognized request/input sources through simple assignments and unambiguous direct calls to a limited set of SQL, command, file-path, and deserialization sinks. It reports supported cross-function flows as static potentials, not runtime proof. DeepCode does not model implicit flows, complex containers, reflection, broad aliasing, or sanitizer semantics. Non-Python languages are explicitly recorded as not parsed by DeepCode. Secrets are redacted before findings/events are serialized. Dependency versions are queried against the OSV API only when the version is exact; a failed query is recorded as not completed.
 
 During source audit, the terminal logs each path as SAST and secret scanning read it. These are
 file names only; source contents and secret values are not echoed into progress logs.
@@ -24,7 +24,10 @@ submission are blocked or disabled. Forms are inventoried, not filled or submitt
 cannot safely launch, its result is recorded as unavailable/not tested rather than as a pass.
 
 The backend's fixed `HTTP_PROBE_*` checks and actual browser `NETWORK_REQUEST`/`API_RESPONSE`
-events use distinct event types and labels. Structured WebSocket events use schema version 1,
+events use distinct event types and labels. Security-header presence, cookie attributes, and CORS
+observed on the static preview describe RedForge's preview worker/response, not an uploaded
+application backend; those checks are marked `not_tested` and cannot create confirmed app findings.
+Structured WebSocket events use schema version 1,
 monotonic per-connection sequence numbers and UTC timestamps. Source excerpts are bounded,
 path-confined and redacted before serialization; uploaded text is rendered as escaped text nodes.
 Screenshot PNGs are stored as session-owned artifacts and displayed from the existing session-
@@ -32,6 +35,11 @@ protected report route; they are not embedded in the WebSocket event payload.
 
 This is not an iframe preview or an active exploit workflow: natural client-side page behavior is
 observed, but form submission and source-derived DOM sink payload injection are not performed.
+
+DeepCode checks cancellation cooperatively during its analysis phases, call-graph work and
+interprocedural taint traversal; partial evidence may remain visible, but interrupted analysis is
+recorded as `not_tested`. The desktop Inspector divider supports pointer dragging and keyboard
+resizing; tablet and mobile use responsive overlay layouts instead.
 
 Reports are JSON, HTML, or a small PDF. Each one lists findings, the tests that ran, and the tests that did not.
 

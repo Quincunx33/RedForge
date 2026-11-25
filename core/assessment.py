@@ -11,6 +11,7 @@ from redforge.engines.configuration.engine import ConfigurationEngine
 from redforge.engines.database.engine import DatabaseEngine
 from redforge.engines.dependencies.engine import DependencyEngine
 from redforge.engines.external import run_available
+from redforge.engines.deepcode.engine import DeepCodeEngine
 from redforge.engines.mobile.engine import MobileEngine
 from redforge.engines.network.engine import NetworkEngine
 from redforge.engines.sast.engine import SastEngine
@@ -24,6 +25,7 @@ from redforge.engines.runtime.engine import RuntimeEngine
 
 SOURCE_ENGINES = {
     "sast": SastEngine,
+    "deepcode": DeepCodeEngine,
     "secrets": SecretsEngine,
     "dependencies": DependencyEngine,
     "configuration": ConfigurationEngine,

@@ -46,6 +46,27 @@ class WebEngine(Engine):
             f"GET / returned {home['status']} in {home['elapsed_ms']} ms.",
             "web",
         ))
+        if getattr(deploy, "adapter", None) == "static-worker":
+            reason = (
+                "The response is produced by RedForge's static preview worker; it cannot establish the uploaded application's "
+                "production header, cookie, CORS, reflection, traversal, or redirect policy."
+            )
+            for name in ("security-headers", "cookies", "cors"):
+                result.tests.append(TestRecord(name, "not_tested", reason, "web"))
+            result.tests.append(TestRecord(
+                "web-active", "not_tested",
+                "The target is a files-only preview worker, not the uploaded application's server; app-level HTTP probes were not sent.",
+                "web",
+            ))
+            result.tests.append(TestRecord(
+                "web-budget", "executed", f"Sent {client.sent} request(s). Cap is {MAX_DAST_REQUESTS}.", "web",
+            ))
+            ctx.emit_event("WEB_CHECK_SCOPE_LIMITED", {
+                "adapter": "static-worker", "status": "not_tested",
+                "reason": "HTTP response policy belongs to RedForge's file-serving preview, not the application's intended host/backend.",
+                "requests_sent": client.sent,
+            })
+            return result
         _headers(result, home)
         _cookies(result, home)
         _cors(result, client)

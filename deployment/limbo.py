@@ -15,22 +15,13 @@ def deploy(project: Project) -> Deployment:
     has_server = kind in {"server-application", "node-application"}
     has_manifest_server = any(item["manager"] in {"npm", "pip", "go", "cargo", "composer", "maven"} for item in project.manifests)
     if has_server or (kind == "web-frontend" and has_manifest_server):
-        if not caps["dynamic_execution"]:
-            return Deployment(
-                adapter="refused",
-                status="refused",
-                detail=(
-                    "This project needs a runtime (" + kind + "). "
-                    + caps["detail"]
-                    + " Deployment did not start."
-                ),
-            )
         return Deployment(
             adapter="refused",
             status="refused",
             detail=(
-                "A container runtime is present, but this build has no image or runtime "
-                "profile for this project yet. It was not started."
+                f"This project needs a runtime ({kind}), but no verified isolated server adapter is supported. "
+                + caps["detail"]
+                + " Deployment did not start."
             ),
         )
     if kind not in {"static-website", "web-frontend"}:

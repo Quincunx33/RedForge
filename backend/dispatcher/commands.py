@@ -40,8 +40,9 @@ commands
   project info                 inventory for the current project
   project files                file tree
   project routes               source route inventory
-  audit --full                 source audit, every local engine
+  audit --full                 source audit, every local engine including DeepCode
   audit --sast                 static analysis only
+  audit --deepcode             Python AST inventory and supported taint analysis
   audit --secrets              secret patterns only
   audit --dependencies         manifests and OSV when reachable
   audit --configuration        config, docker, kubernetes files
@@ -338,7 +339,7 @@ class Dispatcher:
         flags = set(args)
         if not flags or "--full" in flags:
             names = [
-                "sast", "secrets", "dependencies", "configuration",
+                "sast", "deepcode", "secrets", "dependencies", "configuration",
                 "mobile", "cloud", "binary", "database", "server", "wireless",
             ]
             external = True
@@ -347,6 +348,7 @@ class Dispatcher:
             names = []
             for flag, name in (
                 ("--sast", "sast"),
+                ("--deepcode", "deepcode"),
                 ("--secrets", "secrets"),
                 ("--dependencies", "dependencies"),
                 ("--configuration", "configuration"),
@@ -354,7 +356,7 @@ class Dispatcher:
                 if flag in flags:
                     names.append(name)
         if not names:
-            self.socket.line("Usage: audit --full | --sast | --secrets | --dependencies | --configuration", "high")
+            self.socket.line("Usage: audit --full | --sast | --deepcode | --secrets | --dependencies | --configuration", "high")
             return
         if self.workspace.phase == "approved":
             pass

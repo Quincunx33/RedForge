@@ -9,20 +9,25 @@ def probe() -> dict:
     docker = shutil.which("docker")
     podman = shutil.which("podman")
     bwrap = shutil.which("bwrap")
-    dynamic = bool(docker or podman)
+    container_runtime = docker or podman
+    runtime_name = "Docker" if docker else ("Podman" if podman else None)
     return {
         "docker": docker,
         "podman": podman,
         "bubblewrap": bwrap,
-        "dynamic_execution": dynamic,
+        "container_runtime_available": bool(container_runtime),
+        # A binary's presence is not an implemented, policy-enforced runtime adapter.
+        "dynamic_execution": False,
+        "server_adapter": None,
         "static_worker": True,
         "network_namespace": False,
         "detail": (
-            "A container runtime is available for dynamic apps."
-            if dynamic else
-            "No container runtime (docker, podman) is available. "
-            "Uploaded server-side project code will not be started. Static files can be served "
-            "by a separate loopback worker; if Playwright/Chromium are installed, client-side page "
-            "code may run there under browser-level request restrictions. This is not an OS egress firewall."
+            f"{runtime_name} is installed, but this build has no isolated server-application adapter "
+            "with a verified filesystem/network policy. Uploaded server-side project code will not be started. "
+            "Static files can use a separate loopback worker; browser request restrictions are not an OS egress firewall."
+            if container_runtime else
+            "No container runtime (Docker or Podman) is available, and this build has no alternate isolated server-application adapter. "
+            "Uploaded server-side project code will not be started. Static files can use a separate loopback worker; "
+            "browser request restrictions are not an OS egress firewall."
         ),
     }

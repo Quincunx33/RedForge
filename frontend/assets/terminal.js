@@ -18,8 +18,10 @@
   const inspector = document.getElementById("inspector");
   const inspectorToggle = document.getElementById("inspector-toggle");
   const workspace = document.getElementById("workspace");
+  const inspectorSplitter = document.getElementById("inspector-splitter");
   const inspectorTabs = Array.from(document.querySelectorAll('[role="tablist"] [role="tab"]'));
   const eventPanels = {
+    live: document.getElementById("panel-live"),
     source: document.getElementById("panel-source"),
     analysis: document.getElementById("panel-analysis"),
     browser: document.getElementById("panel-browser"),
@@ -45,13 +47,33 @@
   const fit = new FitAddon();
   term.loadAddon(fit);
   term.open(screen);
-  fit.fit();
-  window.addEventListener("resize", function () { fit.fit(); });
-
+  let fitFrame = 0;
   function refitTerminal() {
-    requestAnimationFrame(function () {
-      if (screen.clientWidth > 0 && screen.clientHeight > 0) fit.fit();
+    if (fitFrame) cancelAnimationFrame(fitFrame);
+    fitFrame = requestAnimationFrame(function () {
+      fitFrame = 0;
+      if (screen.clientWidth <= 0 || screen.clientHeight <= 0) return;
+      const buffer = term.buffer.active;
+      const previousViewportY = buffer.viewportY;
+      const wasAtBottom = previousViewportY >= buffer.baseY - 1;
+      try { fit.fit(); } catch (error) { return; }
+      if (wasAtBottom) term.scrollToBottom();
+      else term.scrollToLine(Math.min(previousViewportY, term.buffer.active.baseY));
     });
+  }
+  function syncVisualViewport() {
+    const viewport = window.visualViewport;
+    const height = viewport && viewport.height ? viewport.height : window.innerHeight;
+    const offsetTop = viewport ? viewport.offsetTop : 0;
+    document.documentElement.style.setProperty("--visual-viewport-height", Math.max(1, height) + "px");
+    document.documentElement.style.setProperty("--visual-viewport-offset-top", Math.max(0, offsetTop) + "px");
+    refitTerminal();
+  }
+  syncVisualViewport();
+  window.addEventListener("resize", syncVisualViewport, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", syncVisualViewport, { passive: true });
+    window.visualViewport.addEventListener("scroll", syncVisualViewport, { passive: true });
   }
 
   if (typeof ResizeObserver !== "undefined") {
@@ -89,10 +111,54 @@
     });
   });
 
+  let inspectorWidth = 44;
+  const desktopInspector = window.matchMedia("(min-width: 1001px)");
+  function syncInspectorSplitter() {
+    inspectorSplitter.hidden = inspector.hidden || !desktopInspector.matches;
+    if (!inspectorSplitter.hidden) inspectorSplitter.setAttribute("aria-valuenow", String(Math.round(inspectorWidth)));
+  }
+  function setInspectorWidthFromPointer(clientX) {
+    const bounds = workspace.getBoundingClientRect();
+    if (!bounds.width) return;
+    const percent = (bounds.right - clientX) / bounds.width * 100;
+    inspectorWidth = Math.max(25, Math.min(65, percent));
+    inspector.style.flexBasis = inspectorWidth.toFixed(2) + "%";
+    inspectorSplitter.setAttribute("aria-valuenow", String(Math.round(inspectorWidth)));
+    refitTerminal();
+  }
+  inspectorSplitter.addEventListener("pointerdown", function (event) {
+    if (inspectorSplitter.hidden || event.button !== 0) return;
+    inspectorSplitter.setPointerCapture(event.pointerId);
+    setInspectorWidthFromPointer(event.clientX);
+    event.preventDefault();
+  });
+  inspectorSplitter.addEventListener("pointermove", function (event) {
+    if (inspectorSplitter.hasPointerCapture(event.pointerId)) setInspectorWidthFromPointer(event.clientX);
+  });
+  inspectorSplitter.addEventListener("pointerup", function (event) {
+    if (inspectorSplitter.hasPointerCapture(event.pointerId)) inspectorSplitter.releasePointerCapture(event.pointerId);
+  });
+  inspectorSplitter.addEventListener("keydown", function (event) {
+    let next = inspectorWidth;
+    const step = event.shiftKey ? 5 : 2;
+    if (event.key === "ArrowLeft") next += step;
+    else if (event.key === "ArrowRight") next -= step;
+    else if (event.key === "Home") next = 25;
+    else if (event.key === "End") next = 65;
+    else return;
+    event.preventDefault();
+    inspectorWidth = Math.max(25, Math.min(65, next));
+    inspector.style.flexBasis = inspectorWidth.toFixed(2) + "%";
+    inspectorSplitter.setAttribute("aria-valuenow", String(Math.round(inspectorWidth)));
+    refitTerminal();
+  });
+  desktopInspector.addEventListener("change", syncInspectorSplitter);
+
   function setInspectorOpen(open) {
     inspector.hidden = !open;
     inspectorToggle.setAttribute("aria-expanded", open ? "true" : "false");
     inspectorToggle.textContent = open ? "hide inspector" : "show inspector";
+    syncInspectorSplitter();
     refitTerminal();
   }
   inspectorToggle.addEventListener("click", function () { setInspectorOpen(inspector.hidden); });
@@ -111,6 +177,9 @@
   const browserEventTypes = new Set([
     "BROWSER_LAUNCHING", "BROWSER_NAVIGATED", "PAGE_DISCOVERED", "DOM_INSPECTED",
     "FORM_INSPECTED", "FORM_INTERACTION_SKIPPED", "NETWORK_REQUEST", "API_RESPONSE",
+    "API_REQUEST_OBSERVED", "API_RESPONSE_OBSERVED", "BROWSER_CONSOLE_ERROR",
+    "STORAGE_INSPECTION", "SECURITY_HEADER_OBSERVED", "PAGE_DISCOVERY_FAILED",
+    "BROWSER_INSPECTION_CANCELLED",
     "COOKIE_INSPECTION", "SECURITY_CHECK", "SCREENSHOT_CAPTURED", "BROWSER_UNAVAILABLE",
     "BROWSER_CLOSED", "BROWSER_RESPONSE", "NETWORK_REQUEST_BLOCKED", "NETWORK_REQUEST_FAILED",
     "HTTP_PROBE_REQUEST", "HTTP_PROBE_RESPONSE", "HTTP_PROBE_FAILED",
@@ -283,6 +352,36 @@
     term.write(String(text).replace(/\n/g, "\r\n"));
   }
 
+  function appendLiveLog(text, stamp) {
+    const panel = eventPanels.live;
+    const empty = panel.querySelector(".empty-state");
+    if (empty) empty.remove();
+    const followLatest = !panel.hidden && panel.scrollHeight - panel.scrollTop - panel.clientHeight < 96;
+    const card = document.createElement("article");
+    card.className = "event-card live-log-card";
+    const meta = document.createElement("div");
+    meta.className = "event-meta";
+    const label = document.createElement("strong");
+    label.textContent = "LOG";
+    const time = document.createElement("time");
+    time.textContent = stamp;
+    meta.append(label, time);
+    const payload = document.createElement("pre");
+    payload.className = "event-data";
+    payload.textContent = text;
+    card.append(meta, payload);
+    panel.appendChild(card);
+    while (panel.querySelectorAll(".live-log-card").length > MAX_PANEL_EVENTS) {
+      const first = panel.querySelector(".live-log-card");
+      if (!first) break;
+      first.remove();
+    }
+    if (followLatest) {
+      panel.scrollTop = panel.scrollHeight;
+      card.scrollIntoView({ block: "end" });
+    }
+  }
+
   function outputLine(value) {
     const rawLines = String(value).replace(/\r/g, "").split("\n");
     rawLines.forEach(function (raw) {
@@ -290,6 +389,7 @@
       const stamp = clock();
       const clean = stripAnsi(raw);
       remember("[" + stamp + "] " + clean);
+      appendLiveLog(clean, stamp);
       write("\x1b[38;2;141;136;124m[" + stamp + "]\x1b[0m " + raw + "\r\n");
     });
   }
@@ -297,6 +397,11 @@
   function clearTranscript() {
     transcript.length = 0;
     copyButton.disabled = true;
+    eventPanels.live.replaceChildren();
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "No terminal output yet.";
+    eventPanels.live.appendChild(empty);
   }
 
   function clearTerminal() {
