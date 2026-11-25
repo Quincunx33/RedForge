@@ -86,17 +86,7 @@ class Dispatcher:
         return f"/api/reports/{project.id}/{filename}"
 
     def greet(self) -> None:
-        caps = probe()
-        self.socket.line("RedForge " + __version__, "amber")
-        self.socket.line("authorized assessment console", "dim")
-        self.socket.line("")
-        self.socket.line("phase 1   source audit", "bone")
-        self.socket.line("phase 2   isolated deploy, then live tests", "bone")
-        self.socket.line("")
-        self.socket.line(caps["detail"], "dim")
-        self.socket.line("transport websocket", "dim")
-        self.socket.line("")
-        self.socket.line("type help", "amber")
+        self.socket.line(f"RedForge {__version__} ready · type help or import", "amber")
         self.socket.status(self.workspace)
         self.socket.send({"op": "prompt"})
 

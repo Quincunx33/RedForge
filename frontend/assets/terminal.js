@@ -381,7 +381,6 @@
       linkEl.dataset.state = "on";
       if (retryTimer) clearTimeout(retryTimer);
       retryTimer = null;
-      outputLine("Console connected.");
     });
     socket.addEventListener("close", function (event) {
       const atCapacity = event.code === 1013;

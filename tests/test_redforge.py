@@ -62,6 +62,14 @@ class Tasks:
 
 
 class RedForgeTests(unittest.TestCase):
+    def test_greeting_is_one_concise_ready_line(self) -> None:
+        socket = Socket()
+        dispatcher = Dispatcher(Workspace("session"), socket, _Store(), Tasks())
+        dispatcher.greet()
+        self.assertEqual(len(socket.lines), 1)
+        self.assertIn("RedForge", socket.lines[0])
+        self.assertIn("help or import", socket.lines[0])
+
     def test_uploaded_static_auto_test_stops_temporary_worker(self) -> None:
         project = self._map("harbor")
         workspace = Workspace("session")
