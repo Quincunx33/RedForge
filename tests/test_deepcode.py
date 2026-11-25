@@ -124,6 +124,24 @@ class DeepCodeTests(unittest.TestCase):
         self.assertIn("app.py:", findings[0].evidence)
         self.assertEqual(findings[0].status, "potential")
 
+    def test_bound_values_in_cross_file_query_are_not_sql_injection(self) -> None:
+        project = self._write_project({
+            "app.py": (
+                "from query import find_user\n"
+                "@app.get('/user')\n"
+                "def lookup(request):\n"
+                "    user_id = request.args.get('id')\n"
+                "    return find_user(user_id)\n"
+            ),
+            "query.py": (
+                "def find_user(user_id):\n"
+                '    db.execute("SELECT * FROM users WHERE id = ?", (user_id,))\n'
+            ),
+        })
+        result, events = self._run(project)
+        self.assertFalse(any(item.rule_id == "DC-PY-TAINT-SQL-001" for item in result.findings))
+        self.assertFalse(any(kind == "DEEPCODE_TAINT_FLOW" and data["category"] == "sql" for kind, data in events))
+
     def test_bound_method_call_propagates_to_the_correct_formal_parameter(self) -> None:
         project = self._write_project({
             "service.py": (

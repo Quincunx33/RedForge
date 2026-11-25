@@ -229,6 +229,56 @@ class RedForgeTests(unittest.TestCase):
         findings = _patterns("terminal.js", dynamic, comment_mask(dynamic, "javascript"), "javascript")
         self.assertTrue(any(item.rule_id == "JS-XSS-001" for item in findings))
 
+    def test_constant_html_and_argv_spawn_are_not_injection_findings(self) -> None:
+        safe_html = 'element.innerHTML = "<strong>Ready</strong>";'
+        self.assertNotIn("JS-XSS-001", {
+            item.rule_id for item in _patterns("app.js", safe_html, comment_mask(safe_html, "javascript"), "javascript")
+        })
+        safe_spawn = 'child_process.spawn("git", ["status"]);'
+        self.assertNotIn("JS-CMD-001", {
+            item.rule_id for item in _patterns("app.js", safe_spawn, comment_mask(safe_spawn, "javascript"), "javascript")
+        })
+        shell_exec = 'child_process.exec("git status");'
+        self.assertIn("JS-CMD-001", {
+            item.rule_id for item in _patterns("app.js", shell_exec, comment_mask(shell_exec, "javascript"), "javascript")
+        })
+
+    def test_benign_java_database_setup_is_not_sql_injection(self) -> None:
+        safe = "Statement statement = connection.createStatement();"
+        self.assertNotIn("JAVA-SQLI-001", {
+            item.rule_id for item in _patterns("Db.java", safe, comment_mask(safe, "java"), "java")
+        })
+        dynamic = 'statement.executeQuery("SELECT * FROM users WHERE id = " + id);'
+        self.assertIn("JAVA-SQLI-001", {
+            item.rule_id for item in _patterns("Db.java", dynamic, comment_mask(dynamic, "java"), "java")
+        })
+
+    def test_parameterized_named_python_query_is_not_sql_injection(self) -> None:
+        safe = (
+            "def lookup(request):\n"
+            '    user_id = request.args.get("id")\n'
+            '    query = "SELECT * FROM users WHERE id = ?"\n'
+            "    cursor.execute(query, (user_id,))\n"
+        )
+        self.assertNotIn("PY-SQLI-001", {item.rule_id for item in analyze_python("app.py", safe)})
+        unsafe = (
+            "def lookup(request):\n"
+            '    user_id = request.args.get("id")\n'
+            '    query = "SELECT * FROM users WHERE id = " + user_id\n'
+            "    cursor.execute(query)\n"
+        )
+        self.assertIn("PY-SQLI-001", {item.rule_id for item in analyze_python("app.py", unsafe)})
+
+    def test_safe_yaml_loader_and_escaped_php_output_are_not_flagged(self) -> None:
+        safe_yaml = "yaml.load(data, Loader=yaml.SafeLoader)"
+        self.assertNotIn("PY-DESER-002", {
+            item.rule_id for item in _patterns("app.py", safe_yaml, comment_mask(safe_yaml, "python"), "python")
+        })
+        escaped_php = 'echo htmlspecialchars($_GET["q"], ENT_QUOTES, "UTF-8");'
+        self.assertNotIn("PHP-XSS-001", {
+            item.rule_id for item in _patterns("index.php", escaped_php, comment_mask(escaped_php, "php"), "php")
+        })
+
     def test_xxe_signature_does_not_match_its_catalog(self) -> None:
         catalog = '"pattern": re.compile(r"resolve_entities\\s*=\\s*True|DTD_LOAD|LIBXML_NOENT|DocumentBuilderFactory"),'
         findings = _patterns(

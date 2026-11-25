@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from redforge.config.settings import MAX_SCAN_TEXT_BYTES
 from redforge.core.language_detector import language_for
 from redforge.core.textscan import comment_mask, line_number, read_text
@@ -97,6 +99,7 @@ class SastEngine(Engine):
 def _patterns(path: str, text: str, masked: str, language: str, emit=None) -> list:
     findings = []
     lines = text.splitlines()
+    masked_lines = masked.splitlines()
     for rule in RULES:
         if language not in rule["languages"]:
             continue
@@ -113,6 +116,9 @@ def _patterns(path: str, text: str, masked: str, language: str, emit=None) -> li
             line = line_number(text, match.start())
             window = rule.get("window", 1)
             block = "\n".join(lines[max(0, line - 1):line - 1 + window])
+            masked_line = masked_lines[line - 1] if line <= len(masked_lines) else ""
+            if rule["id"] == "JS-XSS-001" and _constant_inner_html_assignment(masked_line):
+                continue
             # Rule signatures are data, not parser configuration; avoid self-matches in the catalog.
             normalized_path = path.replace("\\", "/")
             if (
@@ -159,6 +165,20 @@ def _patterns(path: str, text: str, masked: str, language: str, emit=None) -> li
                 "analysis_scope": "whole-file regex matcher",
             })
     return findings
+
+
+_JS_STRING_LITERAL = re.compile(r'''(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)\s*;?\s*$''')
+
+
+def _constant_inner_html_assignment(line: str) -> bool:
+    assignment = re.search(r"\.innerHTML\s*=\s*(.*)$", line)
+    if not assignment:
+        return False
+    expression = assignment.group(1).strip()
+    if not _JS_STRING_LITERAL.fullmatch(expression):
+        return False
+    # A template literal with interpolation is dynamic even though it is quoted.
+    return not (expression.startswith("`") and "${" in expression)
 
 
 def _minified(text: str) -> bool:

@@ -50,7 +50,7 @@ RULES: list[dict] = [
     {
         "id": "JS-CMD-001",
         "languages": {"javascript", "typescript"},
-        "pattern": re.compile(r"child_process\.(?:exec|execSync|spawn)\s*\(|\bexecSync\s*\("),
+        "pattern": re.compile(r"child_process\.(?:exec|execSync)\s*\(|\bexecSync\s*\("),
         "title": "Child process execution",
         "severity": "high",
         "cwe": "CWE-78",
@@ -209,12 +209,12 @@ RULES: list[dict] = [
     {
         "id": "JAVA-SQLI-001",
         "languages": {"java"},
-        "pattern": re.compile(r"createStatement\s*\(|execute(?:Query|Update)?\s*\(\s*\"[^\"]*\"\s*\+"),
+        "pattern": re.compile(r"execute(?:Query|Update)?\s*\(\s*\"[^\"]*\"\s*\+"),
         "title": "Java statement built by concatenation",
         "severity": "medium",
         "cwe": "CWE-89",
         "confidence": "low",
-        "explanation": "createStatement or a concatenated execute call is present. createStatement is not unsafe by itself; concatenated SQL is.",
+        "explanation": "A JDBC execute call passes a concatenated string. Creating a Statement object alone is not flagged.",
         "impact": "Concatenated user input changes the query.",
         "remediation": "Use PreparedStatement and bind variables.",
     },

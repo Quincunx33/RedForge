@@ -565,12 +565,19 @@ def _sql_unsafe(node: ast.Call, dynamic: set[str], tainted: set[str]) -> bool:
     if not node.args:
         return False
     first = node.args[0]
+    has_bound_values = len(node.args) >= 2 or any(
+        keyword.arg in {"params", "parameters", "values"} for keyword in node.keywords
+    )
     if isinstance(first, ast.Constant) and isinstance(first.value, str):
         if len(node.args) >= 2 or node.keywords:
             return False
         return False
     if isinstance(first, ast.Name) and first.id not in dynamic and first.id not in tainted:
-        # Unknown name: still a lead, but weaker. Treat as unsafe so it is reviewed.
+        # A separate values argument is the common DB-API parameter-binding form.
+        # Dynamic/tainted names were excluded above and remain reportable.
+        if has_bound_values:
+            return False
+        # Unknown query names without bind values remain review leads.
         return True
     if isinstance(first, ast.JoinedStr) or isinstance(first, ast.BinOp):
         return True

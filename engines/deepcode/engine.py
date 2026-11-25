@@ -5,6 +5,7 @@ Uploaded source is parsed as data only. This engine does not import or execute p
 from __future__ import annotations
 
 import ast
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -491,6 +492,37 @@ def _taint_sink(call: ast.Call) -> str | None:
     return None
 
 
+def _uses_bound_sql_values(call: ast.Call, info: FunctionInfo) -> bool:
+    """Recognize a known placeholder query whose values are passed separately."""
+    if not call.args:
+        return False
+    has_values = len(call.args) >= 2 or any(
+        keyword.arg in {"params", "parameters", "values"} for keyword in call.keywords
+    )
+    if not has_values:
+        return False
+
+    query = call.args[0]
+    template = query.value if isinstance(query, ast.Constant) and isinstance(query.value, str) else None
+    if template is None and isinstance(query, ast.Name):
+        assignments = []
+        for statement in info.node.body:
+            value = None
+            targets = []
+            if isinstance(statement, ast.Assign):
+                targets, value = statement.targets, statement.value
+            elif isinstance(statement, ast.AnnAssign):
+                targets, value = [statement.target], statement.value
+            elif isinstance(statement, ast.AugAssign):
+                targets = [statement.target]
+            if any(isinstance(target, ast.Name) and target.id == query.id for target in targets):
+                assignments.append(value)
+        if len(assignments) == 1 and isinstance(assignments[0], ast.Constant) and isinstance(assignments[0].value, str):
+            template = assignments[0].value
+
+    return bool(template and re.search(r"(?:\?|%s|\$\d+|:[A-Za-z_]\w*)", template))
+
+
 def _trace_taint(units: dict[str, FileUnit], functions: dict[str, FunctionInfo], ctx: EngineContext) -> tuple[list, bool]:
     # Each function parameter is tainted only when an observed source-derived actual
     # argument reaches it through an unambiguous direct project call.
@@ -726,7 +758,9 @@ class _FunctionFlow:
                 sink_refs = _merge_refs(sink_refs, self._expression_shallow(arg))
             for keyword in node.keywords:
                 sink_refs = _merge_refs(sink_refs, self._expression_shallow(keyword.value))
-            if category and sink_refs:
+            if category and sink_refs and not (
+                category == "sql" and _uses_bound_sql_values(node, self.info)
+            ):
                 line = getattr(node, "lineno", 1)
                 ref = next(iter(sink_refs.values()))
                 self.sinks.append((category, ref, _dotted(node.func), line))
