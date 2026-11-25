@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Harborline notices</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <h1>Harborline public notices</h1>
+  <form action="/comment" method="post">
+    <label>Note <input name="note"></label>
+    <button type="submit">Post</button>
+  </form>
+  <div id="out"></div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const next = params.get("next");
+    if (next) location.assign(next);
+    document.getElementById("out").innerHTML = location.hash.slice(1);
+  </script>
+</body>
+</html>

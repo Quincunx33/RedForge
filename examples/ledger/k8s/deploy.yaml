@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ledger
+spec:
+  hostNetwork: true
+  containers:
+    - name: ledger
+      image: ledger:local
+      securityContext:
+        privileged: true
